@@ -1,41 +1,39 @@
-# import requests
-
-# websites = [
-#     "https://example.com",
-#     "https://www.python.org",
-#     "https://github.com",
-#     "https://github.com/this-page-does-not-exist-12345",
-#     "https://this-site-does-not-exist.invalid",
-# ]
-
-# for url in websites:
-#     try:
-#         response = requests.get(url, timeout=10)
-#         seconds = round(response.elapsed.total_seconds(), 2)
-#         print(url, response.status_code, seconds, "seconds")
-#     except requests.exceptions.RequestException:
-#         print(url, "DOWN")
-
-
+import csv
 import json
+import os
+from datetime import datetime, timezone
+
 import requests
 
 with open("websites.json") as file:
     websites = json.load(file)
 
-for website in websites:
-    name = website["name"]
-    url = website["url"]
+file_exists = os.path.exists("results.csv")
 
-    try:
-        response = requests.get(url, timeout=10)
-        seconds = round(response.elapsed.total_seconds(), 2)
+with open("results.csv", "a", newline="") as file:
+    writer = csv.writer(file)
 
-        if response.status_code < 400:
-            status = "UP"
-        else:
-            status = "PROBLEM"
+    if not file_exists:
+        writer.writerow(["time", "name", "status", "code", "seconds"])
 
-        print(name, status, response.status_code, seconds, "seconds")
-    except requests.exceptions.RequestException:
-        print(name, "DOWN")
+    for website in websites:
+        name = website["name"]
+        url = website["url"]
+        time = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+        try:
+            response = requests.get(url, timeout=10)
+            code = response.status_code
+            seconds = round(response.elapsed.total_seconds(), 2)
+
+            if code < 400:
+                status = "UP"
+            else:
+                status = "PROBLEM"
+        except requests.exceptions.RequestException:
+            status = "DOWN"
+            code = ""
+            seconds = ""
+
+        print(name, status, code, seconds)
+        writer.writerow([time, name, status, code, seconds])
