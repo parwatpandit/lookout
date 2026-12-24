@@ -1,15 +1,14 @@
-import csv
 import heapq
-import json
-import os
 import time
 from datetime import datetime, timezone
 
 import requests
 
+import database
+
 
 class Check:
-    def __init__(self, name, status, code="", seconds=""):
+    def __init__(self, name, status, code=None, seconds=None):
         self.time = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self.name = name
         self.status = status
@@ -19,12 +18,10 @@ class Check:
     def is_up(self):
         return self.status == "UP"
 
-    def to_row(self):
-        return [self.time, self.name, self.status, self.code, self.seconds]
-
 
 class Website:
-    def __init__(self, name, url, every):
+    def __init__(self, name, url, every, id=None):
+        self.id = id
         self.name = name
         self.url = url
         self.every = every
@@ -43,19 +40,10 @@ class Website:
 
 
 def load_websites():
-    with open("websites.json") as file:
-        data = json.load(file)
-    return [Website(item["name"], item["url"], item["every"]) for item in data]
-
-
-def save_checks(checks):
-    file_exists = os.path.exists("results.csv")
-    with open("results.csv", "a", newline="") as file:
-        writer = csv.writer(file)
-        if not file_exists:
-            writer.writerow(["time", "name", "status", "code", "seconds"])
-        for check in checks:
-            writer.writerow(check.to_row())
+    websites = []
+    for id, name, url, every in database.get_websites():
+        websites.append(Website(name, url, every, id))
+    return websites
 
 
 def get_alert(was_up, is_up):
@@ -85,7 +73,7 @@ def main():
             print(alert, check.name)
         website.was_up = check.is_up()
 
-        save_checks([check])
+        database.save_check(website.id, check.status, check.code, check.seconds)
 
         next_due = time.time() + website.every
         heapq.heappush(queue, (next_due, number, website))
