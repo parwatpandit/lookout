@@ -1,10 +1,17 @@
 import requests
 
-url = "https://example.com"
+websites = [
+    "https://example.com",
+    "https://www.python.org",
+    "https://github.com",
+    "https://github.com/this-page-does-not-exist-12345",
+    "https://this-site-does-not-exist.invalid",
+]
 
-try:
-    response = requests.get(url, timeout=10)
-    seconds = round(response.elapsed.total_seconds(), 2)
-    print(url, response.status_code, seconds, "seconds")
-except requests.exceptions.RequestException:
-    print(url, "DOWN")
+for url in websites:
+    try:
+        response = requests.get(url, timeout=10)
+        seconds = round(response.elapsed.total_seconds(), 2)
+        print(url, response.status_code, seconds, "seconds")
+    except requests.exceptions.RequestException:
+        print(url, "DOWN")
