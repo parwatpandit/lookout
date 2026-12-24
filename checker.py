@@ -1,6 +1,8 @@
 import csv
+import heapq
 import json
 import os
+import time
 from datetime import datetime, timezone
 
 import requests
@@ -14,14 +16,18 @@ class Check:
         self.code = code
         self.seconds = seconds
 
+    def is_up(self):
+        return self.status == "UP"
+
     def to_row(self):
         return [self.time, self.name, self.status, self.code, self.seconds]
 
 
 class Website:
-    def __init__(self, name, url):
+    def __init__(self, name, url, every):
         self.name = name
         self.url = url
+        self.every = every
 
     def check(self):
         try:
@@ -38,7 +44,7 @@ class Website:
 def load_websites():
     with open("websites.json") as file:
         data = json.load(file)
-    return [Website(item["name"], item["url"]) for item in data]
+    return [Website(item["name"], item["url"], item["every"]) for item in data]
 
 
 def save_checks(checks):
@@ -52,17 +58,28 @@ def save_checks(checks):
 
 
 def main():
-    checks = []
-    for website in load_websites():
+    queue = []
+    for number, website in enumerate(load_websites()):
+        heapq.heappush(queue, (time.time(), number, website))
+
+    while queue:
+        due, number, website = heapq.heappop(queue)
+        wait = due - time.time()
+        if wait > 0:
+            time.sleep(wait)
+
         check = website.check()
-        print(check.name, check.status, check.code, check.seconds)
-        checks.append(check)
+        print(check.time, check.name, check.status, check.code, check.seconds)
+        if not check.is_up():
+            print("ALERT", check.name)
+        save_checks([check])
 
-    save_checks(checks)
-
-    up = sum(1 for check in checks if check.status == "UP")
-    print(up, "of", len(checks), "sites are up")
+        next_due = time.time() + website.every
+        heapq.heappush(queue, (next_due, number, website))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("Lookout stopped")
