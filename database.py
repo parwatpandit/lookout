@@ -17,6 +17,15 @@ def get_websites():
         ).fetchall()
 
 
+def add_website(name, url, every):
+    with connect() as connection:
+        row = connection.execute(
+            "INSERT INTO websites (name, url, every) VALUES (%s, %s, %s) RETURNING id",
+            (name, url, every),
+        ).fetchone()
+        return row[0]
+
+
 def save_check(website_id, status, code, seconds):
     with connect() as connection:
         connection.execute(
