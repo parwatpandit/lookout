@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import requests
 
+import alerts
 import database
 
 
@@ -54,6 +55,16 @@ def get_alert(was_up, is_up):
     return None
 
 
+def send_alert(alert, website, check):
+    subject = f"{alert}: {website.name} is {check.status}"
+    body = f"{website.url}\nStatus: {check.status}\nCode: {check.code}\nTime: {check.time}"
+    try:
+        alerts.send_email(subject, body)
+        print("Email sent:", subject)
+    except OSError as error:
+        print("Email failed:", error)
+
+
 def main():
     queue = []
     for number, website in enumerate(load_websites()):
@@ -67,13 +78,12 @@ def main():
 
         check = website.check()
         print(check.time, check.name, check.status, check.code, check.seconds)
+        database.save_check(website.id, check.status, check.code, check.seconds)
 
         alert = get_alert(website.was_up, check.is_up())
         if alert:
-            print(alert, check.name)
+            send_alert(alert, website, check)
         website.was_up = check.is_up()
-
-        database.save_check(website.id, check.status, check.code, check.seconds)
 
         next_due = time.time() + website.every
         heapq.heappush(queue, (next_due, number, website))
